@@ -6,7 +6,13 @@ const FOLDER = 'Ertiga Manager Data', FILE = 'ertiga-data.json', SCOPE = 'https:
 let S, tok = null, tokExp = 0, user = null, syncErr = '', syncing = false, timer, appUnlocked = false;
 const LOGIN_KEY = 'ertiga_login_started', LOGIN_TTL = 10 * 24 * 60 * 60 * 1000;
 const OAUTH_CLIENT_ID = '543410497036-smkeb5q6ti3pojj74g7kp5a2nmlo50n5.apps.googleusercontent.com';
-const loginValid = () => { const t = +(localStorage.getItem(LOGIN_KEY) || 0); return !!t && Date.now() - t < LOGIN_TTL; };
+const loginValid = () => {
+  const t = Number(localStorage.getItem(LOGIN_KEY));
+  const now = Date.now();
+  if (!Number.isFinite(t) || t <= 0 || t > now || now - t >= LOGIN_TTL) return false;
+  localStorage.setItem(LOGIN_KEY, String(now));
+  return true;
+};
 function toast(message, type = 'success') { const el = $('#toast'); if (!el) return; el.textContent = message; el.className = 'toast show ' + type; clearTimeout(el._timer); el._timer = setTimeout(() => { el.className = 'toast'; }, 5000); }
 
 // ---------- local (offline) storage: IndexedDB, survives closing the app ----------
@@ -22,7 +28,7 @@ async function save(kind, rec) { rec.rev = (rec.rev || 0) + 1; rec.updatedAt = D
 const cid = () => OAUTH_CLIENT_ID;
 const loadGis = () => new Promise((r, j) => { if (window.google?.accounts) return r(); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = r; s.onerror = () => j(new Error('Cannot reach Google (offline?)')); document.head.appendChild(s); });
 async function auth(interactive) {
-  if (!interactive && !loginValid()) throw new Error('Your 10-day login period has expired. Select Connect / Sign in to continue.');
+  if (!interactive && !loginValid()) throw new Error('Your login session expired after 10 days of inactivity. Select Connect / Sign in to continue.');
   if (tok && Date.now() < tokExp - 60000 && !interactive) return tok;
   if (!cid()) throw new Error('Enter your OAuth Client ID in Settings first');
   await loadGis();
